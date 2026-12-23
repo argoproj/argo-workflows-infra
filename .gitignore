@@ -1,0 +1,22 @@
+.terraform/
+.direnv/
+
+# State only ever lives in the remote bucket. This repo is public.
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Per-operator settings; copy the matching *.example file.
+*.tfvars
+backend.hcl
+
+# Editor swap files can hold copies of the above.
+*.swp
+*~
+.#*
+\#*#
+
+# Used once, to bootstrap the state bucket. See README.md.
+*_override.tf

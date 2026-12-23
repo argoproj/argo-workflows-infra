@@ -1,0 +1,130 @@
+# argo-workflows-infra
+
+Infrastructure for the Argo Workflows project: one Kubernetes cluster on Oracle Cloud (OKE), built with [OpenTofu](https://opentofu.org).
+
+This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitignored and must stay that way.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `tofu/bootstrap/` | Compartment and the bucket that holds tofu state. Applied once. |
+| `tofu/cluster/` | Network, OKE cluster and the `system` node pool. |
+
+## The cluster
+
+- Enhanced OKE cluster in `us-ashburn-1` with a public API endpoint. Access needs an OCI IAM token.
+- VCN-native pod networking: pods get addresses from the VCN.
+- Nodes and pods are in private subnets and reach the internet through a NAT gateway.
+- The `system` node pool has one node in each availability domain, for cluster services.
+
+| Subnet | CIDR |
+|---|---|
+| `api` | `10.0.0.0/28` |
+| reserved for load balancers | `10.0.1.0/24` |
+| `workers` | `10.0.4.0/22` |
+| `pods` | `10.0.64.0/18` |
+
+The CNI, endpoint placement, secrets encryption key and pod/service CIDRs can't be changed on a live cluster. `prevent_destroy` makes a plan that would replace the cluster fail.
+
+## Setup for each operator
+
+You need the tools in `shell.nix` (`nix-shell`, or `direnv allow`) and an OCI CLI `DEFAULT` profile in `~/.oci/config` with access to the tenancy.
+
+1. Set the state passphrase. State and plan files are encrypted with it, and **state can't be read without it**, so don't change or delete it. It is in 1Password, in the Argo approvers' vault, as `tofu-state-passphrase`.
+
+   ```sh
+   read -rs TF_VAR_state_passphrase && export TF_VAR_state_passphrase
+   ```
+
+2. Create your own Customer Secret Key, which is OCI's credential for its S3-compatible API. This is separate from the shared passphrase. In the OCI console, open your user settings and choose *Customer secret keys*. Save it in `~/.oci/tofu-state-credentials` and `chmod 600` the file:
+
+   ```ini
+   [oci-tofu-state]
+   aws_access_key_id = <access key>
+   aws_secret_access_key = <secret key>
+   ```
+
+   The console shows the secret key once, when you generate it. The access key is a separate ID, not the name you gave the key. It is in the *Access key* column of the list, or:
+
+   ```sh
+   oci iam customer-secret-key list --user-id <your user OCID> --query 'data[].{name:"display-name",access_key:id}'
+   ```
+
+   The names say `aws` because OpenTofu's `s3` backend expects them. Nothing is sent to AWS.
+
+3. In both `tofu/bootstrap` and `tofu/cluster`, copy `terraform.tfvars.example` to `terraform.tfvars` and `backend.hcl.example` to `backend.hcl`, and fill them in.
+
+4. Initialise each root:
+
+   ```sh
+   tofu init -backend-config=backend.hcl
+   ```
+
+## First-time bootstrap
+
+Only needed when the state bucket doesn't exist yet. State starts in a local file and then moves into the bucket. Do setup steps 1 and 2 first.
+
+```sh
+cd tofu/bootstrap
+# Take the tenancy OCID from the OCI CLI config.
+sed -n 's/^tenancy *= *\(.*[^ ]\) *$/tenancy_ocid = "\1"/p' ~/.oci/config > terraform.tfvars
+
+# Use local state for the first apply.
+printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+tofu init
+tofu apply
+
+# Move the state into the new bucket.
+tofu output -raw backend_hcl > backend.hcl
+
+# Configure the cluster root.
+cp backend.hcl ../cluster/backend.hcl
+echo "compartment_ocid = $(tofu output compartment_ocid)" > ../cluster/terraform.tfvars
+
+rm backend_override.tf
+tofu init -migrate-state -backend-config=backend.hcl
+tofu plan                                      # should show no changes
+```
+
+A new Customer Secret Key or bucket takes several minutes to reach all of Oracle's servers. Until then, commands fail at random with `SignatureDoesNotMatch` or `NoSuchBucket`. Wait and retry; don't create another key.
+
+Once `tofu plan` shows no changes, delete the local `terraform.tfstate*` files.
+
+### Locking
+
+State is locked during a plan or apply through `use_lockfile`. Oracle doesn't document support for the conditional writes this needs, but we tested it in December 2026 and a second operator is locked out as expected.
+
+## Creating or changing the cluster
+
+```sh
+cd tofu/cluster
+tofu plan -out=cluster.tfplan
+tofu apply cluster.tfplan
+```
+
+Get a kubeconfig. It asks the OCI CLI for a short-lived token on each use, so it holds no credential itself.
+
+```sh
+tofu output -raw kubeconfig > ~/.kube/argo-workflows.yaml
+export KUBECONFIG=~/.kube/argo-workflows.yaml
+kubectl get nodes -o wide
+```
+
+## Upgrading Kubernetes
+
+OKE upgrades one minor version at a time. List the versions this cluster can move to:
+
+```sh
+oci ce cluster get --cluster-id "$(tofu output -raw cluster_ocid)" \
+  --query 'data."available-kubernetes-upgrades"'
+```
+
+List the node images for a version:
+
+```sh
+oci ce node-pool-options get --node-pool-option-id all \
+  --query 'data.sources[]."source-name"' | grep OKE-1.37.1
+```
+
+Set `kubernetes_version` and `system_node_image_name` together in `tofu/cluster/variables.tf` and apply. The control plane upgrades first, then the `system` nodes are drained and replaced one at a time.

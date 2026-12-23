@@ -1,0 +1,8 @@
+# Copy to backend.hcl. `tofu output -raw backend_hcl` in tofu/bootstrap prints
+# this with the namespace filled in.
+endpoints = {
+  s3 = "https://<object-storage-namespace>.compat.objectstorage.us-ashburn-1.oraclecloud.com"
+}
+
+shared_credentials_files = ["~/.oci/tofu-state-credentials"]
+profile                  = "oci-tofu-state"

@@ -1,0 +1,2 @@
+# Copy to terraform.tfvars.
+tenancy_ocid = "ocid1.tenancy.oc1..<unique-id>"
