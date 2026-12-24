@@ -125,12 +125,34 @@ From then on Argo CD keeps itself and every app in step with `main`. To change A
 
 To add an app, add a directory to `argocd/apps/` containing manifests, a kustomization or a Helm chart. The `apps` ApplicationSet deploys it to a namespace with the same name as the directory. For an upstream chart, use a `Chart.yaml` that lists it as a dependency. Removing the directory deletes the app and its resources, but leaves the empty namespace.
 
-Argo CD isn't exposed, so use a port-forward and log in as `admin`:
+The Argo CD UI isn't exposed, so use a port-forward and log in as `admin`:
 
 ```sh
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
-kubectl -n argocd port-forward svc/argocd-server 8080:443   # https://localhost:8080
+kubectl -n argocd port-forward svc/argocd-server 8080:80   # http://localhost:8080
 ```
+
+### GitHub webhooks
+
+Argo CD polls this repo every three minutes. Two webhooks tell it about a push straight away:
+
+| Payload URL | Effect |
+|---|---|
+| `https://github-argocd.wf.argoproj.io/api/webhook` | Refreshes existing apps. |
+| `https://github-appset.wf.argoproj.io/api/webhook` | Adds and removes apps. |
+
+Both send only push events, as `application/json`, and share one secret.
+
+The secret isn't stored anywhere else, so there is nothing to look up. To roll it, or to set up a new cluster, generate a new one:
+
+```sh
+secret=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+kubectl -n argocd patch secret argocd-secret --patch-file /dev/stdin <<<"{\"stringData\":{\"webhook.github.secret\":\"$secret\"}}"
+kubectl -n argocd rollout restart deployment argocd-server argocd-applicationset-controller
+echo "$secret"
+```
+
+Then paste it into both [webhooks on GitHub](https://github.com/argoproj/argo-workflows-infra/settings/hooks).
 
 ## DNS, certificates and ingress
 

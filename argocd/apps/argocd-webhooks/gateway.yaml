@@ -1,0 +1,27 @@
+# GitHub webhooks for Argo CD. These are in the argocd namespace, next to the
+# Services they route to. They aren't in argocd/install because a new cluster
+# doesn't have the Gateway API until envoy-gateway is running.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: webhooks
+  namespace: argocd
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  gatewayClassName: public
+  listeners:
+  - name: argocd
+    protocol: HTTPS
+    port: 443
+    hostname: github-argocd.wf.argoproj.io
+    tls:
+      certificateRefs:
+      - name: github-argocd-tls
+  - name: appset
+    protocol: HTTPS
+    port: 443
+    hostname: github-appset.wf.argoproj.io
+    tls:
+      certificateRefs:
+      - name: github-appset-tls

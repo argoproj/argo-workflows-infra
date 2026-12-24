@@ -1,0 +1,7 @@
+# Serve plain HTTP inside the cluster. Envoy handles HTTPS.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  server.insecure: "true"

@@ -19,3 +19,6 @@ patches:
 - path: resources-redis.yaml
 - path: resources-repo-server.yaml
 - path: resources-server.yaml
+
+- path: server-insecure.yaml
+- path: webhook-secret.yaml
