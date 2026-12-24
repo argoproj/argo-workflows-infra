@@ -15,11 +15,11 @@ spec:
     metadata:
       labels:
         app: eventbus
-    # One replica to a node, so losing a node leaves a quorum.
+    # One replica to a datacentre, so losing one leaves a quorum.
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
         - labelSelector:
             matchLabels:
               app: eventbus
-          topologyKey: kubernetes.io/hostname
+          topologyKey: topology.kubernetes.io/zone
