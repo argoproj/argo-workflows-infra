@@ -1,0 +1,66 @@
+argo-workflows:
+  # argocd/components/isolated-namespace creates the service accounts.
+  workflow:
+    serviceAccount:
+      create: false
+    rbac:
+      create: false
+
+  controller:
+    # Runs in the same namespace could reach each other's secrets and results,
+    # so only one may be live at a time.
+    namespaceParallelism: 1
+    workflowNamespaces: []
+
+    # The steps get no Kubernetes token. Only Argo's own containers do, and it
+    # can only report results.
+    workflowDefaults:
+      spec:
+        serviceAccountName: workflow
+        automountServiceAccountToken: false
+        executor:
+          serviceAccountName: executor
+        activeDeadlineSeconds: 3600
+        ttlStrategy:
+          secondsAfterCompletion: 604800
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 512Mi
+
+  mainContainer:
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+
+  executor:
+    securityContext:
+      # The image's default user is root.
+      runAsUser: 8737
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  server:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 256Mi

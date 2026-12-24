@@ -12,6 +12,7 @@ This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitig
 | `tofu/cluster/` | Network, OKE cluster, the `system` node pool and the DNS zone. |
 | `argocd/install/` | Argo CD, which manages this directory itself. |
 | `argocd/apps/<name>/` | One directory for each app in the cluster. |
+| `argocd/components/` | Shared pieces that apps include. |
 
 ## The cluster
 
@@ -206,6 +207,35 @@ spec:
     - name: example
       port: 80
 ```
+
+## Workflows
+
+Argo Workflows runs jobs, and every run is isolated from the cluster and from other runs. The UI isn't exposed, so use a port-forward:
+
+```sh
+kubectl -n argo-workflows port-forward svc/argo-workflows-server 2746:2746   # http://localhost:2746
+```
+
+Each job has its own namespace, made from `argocd/components/isolated-namespace`. In it:
+
+- Only one run is live at a time. The next one waits.
+- Nothing can connect to a run. A run can reach the internet, cluster DNS and the Kubernetes API, but nothing else private.
+- Pods can't run as root or with extra privileges.
+- Steps get no Kubernetes token. Only Argo's own containers do, and it can only report results.
+
+Workflows are refused in any other namespace. To add a job, create `argocd/apps/<job>/kustomization.yaml` and put its manifests next to it:
+
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: <job>
+components:
+- ../../components/isolated-namespace
+resources:
+- workflowtemplate.yaml
+```
+
+Calico enforces the network rules. Oracle supports one Calico version for each Kubernetes version, listed in [its docs](https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupcalico.htm), so upgrade them together.
 
 ## Upgrading Kubernetes
 

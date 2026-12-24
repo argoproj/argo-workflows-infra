@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolated
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  # Nothing may connect in.
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  # The Kubernetes API (the `api` subnet), where Argo reports results.
+  - to:
+    - ipBlock:
+        cidr: 10.0.0.0/28
+    ports:
+    - protocol: TCP
+      port: 6443
+  # The internet, but nothing private. 169.254.0.0/16 has the node's cloud
+  # credentials.
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.168.0.0/16

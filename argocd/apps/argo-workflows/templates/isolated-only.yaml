@@ -1,0 +1,28 @@
+# Workflows may only run in namespaces made from
+# argocd/components/isolated-namespace.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: isolated-workflows-only
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [argoproj.io]
+      apiVersions: ["*"]
+      operations: [CREATE]
+      resources: [workflows]
+  validations:
+  - expression: >-
+      has(namespaceObject.metadata.labels) &&
+      'argo-workflows-infra/isolated' in namespaceObject.metadata.labels &&
+      namespaceObject.metadata.labels['argo-workflows-infra/isolated'] == 'true'
+    message: Workflows may only run in an isolated namespace. See README.md.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: isolated-workflows-only
+spec:
+  policyName: isolated-workflows-only
+  validationActions: [Deny]

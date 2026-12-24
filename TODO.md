@@ -16,7 +16,7 @@ Every workflow run is isolated from the cluster and from other runs. A namespace
 - [ ] Public identity endpoint for the cluster
 - [ ] octo-sts app installed on this repo
 - [ ] Swap a cluster token for a GitHub token
-- [ ] Calico, to enforce network policies
+- [x] Calico, to enforce network policies
 - [ ] Argo Workflows
 - [ ] Isolated namespaces for workflow runs
 - [ ] Protect `main`
