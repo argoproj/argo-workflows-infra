@@ -1,0 +1,76 @@
+# Starts the renovate-config check for each PR.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: renovate-config
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: renovate-config
+spec:
+  template:
+    serviceAccountName: renovate-config
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+    container:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 128Mi
+  dependencies:
+  - name: pr
+    eventSourceName: github
+    eventName: argoproj
+    filters:
+      data:
+      - path: body.X-GitHub-Event
+        type: string
+        value:
+        - pull_request
+      - path: body.repository.full_name
+        type: string
+        value:
+        - argoproj/argo-workflows-infra
+      - path: body.action
+        type: string
+        value:
+        - opened
+        - reopened
+        - synchronize
+  triggers:
+  - template:
+      name: renovate-config
+      k8s:
+        operation: create
+        source:
+          resource:
+            apiVersion: argoproj.io/v1alpha1
+            kind: Workflow
+            metadata:
+              generateName: renovate-config-
+              namespace: renovate-config
+            spec:
+              workflowTemplateRef:
+                name: renovate-config
+              arguments:
+                parameters:
+                - name: repo
+                - name: pr
+                - name: sha
+        parameters:
+        - src:
+            dependencyName: pr
+            dataKey: body.repository.name
+          dest: spec.arguments.parameters.0.value
+        - src:
+            dependencyName: pr
+            dataKey: body.pull_request.number
+          dest: spec.arguments.parameters.1.value
+        - src:
+            dependencyName: pr
+            dataKey: body.pull_request.head.sha
+          dest: spec.arguments.parameters.2.value

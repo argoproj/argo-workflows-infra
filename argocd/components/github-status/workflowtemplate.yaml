@@ -1,0 +1,82 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: github-status
+spec:
+  templates:
+  - name: post
+    serviceAccountName: github-status
+    inputs:
+      parameters:
+      - name: repo
+      - name: sha
+      - name: context
+      - name: state
+      - name: description
+      - name: url
+    volumes:
+    # Only octo-sts accepts this token. It swaps it for a GitHub token that
+    # lasts an hour.
+    - name: octo-sts
+      projected:
+        sources:
+        - serviceAccountToken:
+            audience: octo-sts.dev
+            expirationSeconds: 600
+            path: token
+    - name: github
+      emptyDir:
+        medium: Memory
+    initContainers:
+    - name: token
+      image: docker.io/curlimages/curl:8.24.0
+      command:
+      - sh
+      - -c
+      - |
+        set -eu
+        curl -fsS --retry 3 -H "Authorization: Bearer $(cat /var/run/octo-sts/token)" \
+          "https://octo-sts.dev/sts/exchange?scope=argoproj/{{inputs.parameters.repo}}&identity={{workflow.namespace}}" |
+          sed -nE 's/.*"token":"([^"]+)".*/\1/p' > /var/run/github/token
+        test -s /var/run/github/token
+      securityContext:
+        runAsUser: 100
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+      volumeMounts:
+      - name: octo-sts
+        mountPath: /var/run/octo-sts
+        readOnly: true
+      - name: github
+        mountPath: /var/run/github
+    container:
+      image: ghcr.io/crumbhole/ci-github-notifier:stable
+      imagePullPolicy: Always
+      command:
+      - /go/bin/ci-github-notifier
+      env:
+      - name: tokenFile
+        value: /var/run/github/token
+      - name: organisation
+        value: argoproj
+      - name: app_repo
+        value: "{{inputs.parameters.repo}}"
+      - name: git_sha
+        value: "{{inputs.parameters.sha}}"
+      - name: context
+        value: "{{inputs.parameters.context}}"
+      - name: state
+        value: "{{inputs.parameters.state}}"
+      - name: description
+        value: "{{inputs.parameters.description}}"
+      - name: target_url
+        value: "{{inputs.parameters.url}}"
+      securityContext:
+        # The image's default user is root.
+        runAsUser: 65534
+      volumeMounts:
+      - name: github
+        mountPath: /var/run/github
+        readOnly: true

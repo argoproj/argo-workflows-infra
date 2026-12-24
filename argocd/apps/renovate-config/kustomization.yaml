@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: renovate-config
+
+components:
+- ../../components/isolated-namespace
+- ../../components/github-status
+
+resources:
+- sensor-access.yaml
+- workflowtemplate.yaml

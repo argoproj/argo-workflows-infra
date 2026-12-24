@@ -1,0 +1,9 @@
+# Posts a workflow's result on a commit. Use it next to isolated-namespace.
+# GitHub access comes from .github/chainguard/<namespace>.sts.yaml in the repo
+# being checked.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+- serviceaccount.yaml
+- workflowtemplate.yaml

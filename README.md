@@ -251,6 +251,20 @@ kubectl -n argo-events rollout restart deployment -l eventsource-name=github
 echo "$secret"
 ```
 
+### PR checks
+
+This repo holds only the wiring. A check runs an existing command from an existing image; if it needs logic of its own, that belongs in the repo being checked.
+
+`argocd/apps/renovate-config` is the first. It validates `renovate.json` on PRs to this repo. A new check needs:
+
+| What | Where |
+|---|---|
+| A namespace and WorkflowTemplate | `argocd/apps/<check>/`, using the `isolated-namespace` and `github-status` components |
+| A sensor that starts it | `argocd/apps/argo-events/templates/<check>.yaml` |
+| Permission to post its result | `.github/chainguard/<check>.sts.yaml` in the repo being checked |
+
+[ci-github-notifier](https://github.com/crumbhole/ci-github-notifier) posts the result, in a separate pod. The check itself never has a GitHub token.
+
 ### Renovate
 
 `argocd/apps/renovate` runs Renovate on this repo every hour, configured by `renovate.json`. It opens PRs and a dependency dashboard issue, and merges nothing. To run it now:

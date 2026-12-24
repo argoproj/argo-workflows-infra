@@ -1,0 +1,60 @@
+# Checks that a PR's renovate.json is valid.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: renovate-config
+spec:
+  entrypoint: validate
+  onExit: report
+  activeDeadlineSeconds: 600
+  arguments:
+    parameters:
+    - name: repo
+    - name: pr
+    - name: sha
+  templates:
+  - name: validate
+    inputs:
+      artifacts:
+      - name: source
+        path: /tmp/source
+        git:
+          repo: https://github.com/argoproj/{{workflow.parameters.repo}}.git
+          fetch:
+          - +refs/pull/{{workflow.parameters.pr}}/head:refs/remotes/origin/pr
+          revision: "{{workflow.parameters.sha}}"
+          depth: 1
+    container:
+      image: docker.io/renovate/renovate:latest
+      imagePullPolicy: Always
+      command:
+      - renovate-config-validator
+      - --strict
+      - --no-global
+      - /tmp/source/renovate.json
+      resources:
+        requests:
+          cpu: 200m
+          memory: 512Mi
+        limits:
+          memory: 1Gi
+  - name: report
+    steps:
+    - - name: post
+        templateRef:
+          name: github-status
+          template: post
+        arguments:
+          parameters:
+          - name: repo
+            value: "{{workflow.parameters.repo}}"
+          - name: sha
+            value: "{{workflow.parameters.sha}}"
+          - name: context
+            value: Renovate Config
+          - name: state
+            value: "{{=workflow.status == 'Succeeded' ? 'success' : workflow.status == 'Failed' ? 'failure' : 'error'}}"
+          - name: description
+            value: "{{=workflow.status == 'Succeeded' ? 'renovate.json is valid' : workflow.status == 'Failed' ? 'Not valid. Run renovate-config-validator --strict --no-global renovate.json' : 'The check itself broke'}}"
+          - name: url
+            value: https://github.com/argoproj/{{workflow.parameters.repo}}/blob/{{workflow.parameters.sha}}/renovate.json

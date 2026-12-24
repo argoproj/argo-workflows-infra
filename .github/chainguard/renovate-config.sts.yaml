@@ -1,0 +1,9 @@
+# Lets the renovate-config check on the cluster post its result on this repo's
+# commits. https://github.com/octo-sts/app
+#
+# issuer: `tofu output oidc_issuer` in tofu/cluster. A new cluster gets a new one.
+issuer: https://objectstorage.us-ashburn-1.oraclecloud.com/n/id9y6mi8tcky/b/oidc/o/4decfe90-3c00-460c-a964-d483061194f9
+subject: system:serviceaccount:renovate-config:github-status
+
+permissions:
+  statuses: write
