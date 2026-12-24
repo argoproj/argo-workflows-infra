@@ -1,0 +1,37 @@
+# TODO
+
+The goal is to run Renovate as a workflow on this cluster, and then to start moving GitHub Actions here.
+
+Every workflow run is isolated from the cluster and from other runs. A namespace never holds more than one live run.
+
+## Done
+
+- [x] OKE cluster on Arm nodes
+- [x] Argo CD, managing itself
+- [x] Envoy Gateway, external-dns, cert-manager
+- [x] GitHub webhooks for Argo CD
+
+## Get Renovate running
+
+- [ ] Public identity endpoint for the cluster
+- [ ] octo-sts app installed on this repo
+- [ ] Swap a cluster token for a GitHub token
+- [ ] Calico, to enforce network policies
+- [ ] Argo Workflows
+- [ ] Isolated namespaces for workflow runs
+- [ ] Protect `main`
+- [ ] Renovate, hourly, on this repo
+- [ ] Merge a Renovate PR and see Argo CD roll it out
+
+## Before moving any GitHub Action
+
+- [ ] Karpenter, for nodes that scale with load, including x86
+- [ ] A fresh namespace for each run, for jobs that run in parallel
+- [ ] Argo Events, to start workflows from pushes and PRs
+- [ ] Results back on the PR
+- [ ] Public UI with login
+- [ ] Logs and artifacts in Object Storage, split by run
+- [ ] A secret store
+- [ ] Alerts when scheduled runs fail
+- [ ] Rules for fork PRs
+- [ ] Choose the first Actions to move

@@ -20,6 +20,12 @@ resource "oci_containerengine_cluster" "main" {
   }
 
   options {
+    # Publishes the keys that sign service account tokens, so that outside
+    # services such as octo-sts can check who a workload is.
+    open_id_connect_discovery {
+      is_open_id_connect_discovery_enabled = true
+    }
+
     service_lb_config {
       load_balancer_subnet_sets {
         subnet_ids = [oci_core_subnet.lb.id]

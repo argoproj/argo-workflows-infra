@@ -36,3 +36,8 @@ output "external_dns_config" {
     compartment = var.compartment_ocid
   })
 }
+
+output "oidc_issuer" {
+  description = "Public issuer URL for the cluster's service account tokens."
+  value       = oci_containerengine_cluster.main.open_id_connect_discovery_endpoint
+}
