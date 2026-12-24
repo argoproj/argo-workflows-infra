@@ -1,0 +1,57 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: renovate
+spec:
+  serviceAccountName: renovate
+  entrypoint: renovate
+  volumes:
+  # Only octo-sts accepts this token. It swaps it for a GitHub token that lasts
+  # an hour.
+  - name: octo-sts
+    projected:
+      sources:
+      - serviceAccountToken:
+          audience: octo-sts.dev
+          expirationSeconds: 600
+          path: token
+  templates:
+  - name: renovate
+    container:
+      # Not pinned: Renovate releases so often that it would update itself on
+      # nearly every run.
+      image: docker.io/renovate/renovate:latest
+      imagePullPolicy: Always
+      command:
+      - /usr/bin/env
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        RENOVATE_TOKEN=$(
+          curl -fsS --retry 3 -H "Authorization: Bearer $(cat /var/run/octo-sts/token)" \
+            "https://octo-sts.dev/sts/exchange?scope=argoproj/argo-workflows-infra&identity=renovate" |
+            jq -er .token
+        )
+        export RENOVATE_TOKEN
+        exec renovate
+      env:
+      - name: LOG_LEVEL
+        value: info
+      - name: RENOVATE_REPOSITORIES
+        value: argoproj/argo-workflows-infra
+      # Must match the sign-off in renovate.json, for the DCO check.
+      - name: RENOVATE_GIT_AUTHOR
+        value: octo-sts[bot] <157150467+octo-sts[bot]@users.noreply.github.com>
+      - name: RENOVATE_X_HARD_EXIT
+        value: "true"
+      volumeMounts:
+      - name: octo-sts
+        mountPath: /var/run/octo-sts
+        readOnly: true
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+        limits:
+          memory: 1Gi

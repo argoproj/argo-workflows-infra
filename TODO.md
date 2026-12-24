@@ -13,13 +13,13 @@ Every workflow run is isolated from the cluster and from other runs. A namespace
 
 ## Get Renovate running
 
-- [ ] Public identity endpoint for the cluster
-- [ ] octo-sts app installed on this repo
+- [x] Public identity endpoint for the cluster
+- [x] octo-sts app installed on this repo
 - [ ] Swap a cluster token for a GitHub token
 - [x] Calico, to enforce network policies
-- [ ] Argo Workflows
-- [ ] Isolated namespaces for workflow runs
-- [ ] Protect `main`
+- [x] Argo Workflows
+- [x] Isolated namespaces for workflow runs
+- [x] Protect `main`
 - [ ] Renovate, hourly, on this repo
 - [ ] Merge a Renovate PR and see Argo CD roll it out
 

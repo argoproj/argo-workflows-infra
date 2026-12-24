@@ -237,6 +237,24 @@ resources:
 
 Calico enforces the network rules. Oracle supports one Calico version for each Kubernetes version, listed in [its docs](https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupcalico.htm), so upgrade them together.
 
+### Renovate
+
+`argocd/apps/renovate` runs Renovate on this repo every hour, configured by `renovate.json`. It opens PRs and a dependency dashboard issue, and merges nothing. To run it now:
+
+```sh
+kubectl -n renovate create -f - <<EOF
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: renovate-
+spec:
+  workflowTemplateRef:
+    name: renovate
+EOF
+```
+
+There is no GitHub credential to manage. The workflow swaps its Kubernetes token for a one-hour GitHub token through [octo-sts](https://github.com/octo-sts/app), and `.github/chainguard/renovate.sts.yaml` decides who may do that. A new cluster needs its own `issuer` in that file.
+
 ## Upgrading Kubernetes
 
 OKE upgrades one minor version at a time. List the versions this cluster can move to:
