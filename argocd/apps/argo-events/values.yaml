@@ -1,0 +1,13 @@
+argo-events:
+  configs:
+    jetstream:
+      # OKE nodes refuse image names without a registry.
+      imageRegistry: docker.io
+
+  controller:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi

@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: EventBus
+metadata:
+  name: default
+spec:
+  jetstream:
+    # Must be a version listed in the chart's configs.jetstream.versions.
+    version: 2.14.4
+    replicas: 3
+    metadata:
+      labels:
+        app: eventbus
+    # One replica to a node, so losing a node leaves a quorum.
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: eventbus
+          topologyKey: kubernetes.io/hostname
