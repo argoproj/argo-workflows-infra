@@ -9,7 +9,7 @@ This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitig
 | Path | Contents |
 |---|---|
 | `tofu/bootstrap/` | Compartment and the bucket that holds tofu state. Applied once. |
-| `tofu/cluster/` | Network, OKE cluster and the `system` node pool. |
+| `tofu/cluster/` | Network, OKE cluster, the `system` node pool and the DNS zone. |
 | `argocd/install/` | Argo CD, which manages this directory itself. |
 | `argocd/apps/<name>/` | One directory for each app in the cluster. |
 
@@ -18,12 +18,12 @@ This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitig
 - Enhanced OKE cluster in `us-ashburn-1` with a public API endpoint. Access needs an OCI IAM token.
 - VCN-native pod networking: pods get addresses from the VCN.
 - Nodes and pods are in private subnets and reach the internet through a NAT gateway.
-- The `system` node pool has one node in each availability domain, for cluster services.
+- The `system` node pool has one arm64 node in each availability domain, for cluster services. Anything that runs there needs an arm64 image.
 
 | Subnet | CIDR |
 |---|---|
 | `api` | `10.0.0.0/28` |
-| reserved for load balancers | `10.0.1.0/24` |
+| `lb` | `10.0.1.0/24` |
 | `workers` | `10.0.4.0/22` |
 | `pods` | `10.0.64.0/18` |
 
@@ -125,11 +125,64 @@ From then on Argo CD keeps itself and every app in step with `main`. To change A
 
 To add an app, add a directory to `argocd/apps/` containing manifests, a kustomization or a Helm chart. The `apps` ApplicationSet deploys it to a namespace with the same name as the directory. For an upstream chart, use a `Chart.yaml` that lists it as a dependency. Removing the directory deletes the app and its resources, but leaves the empty namespace.
 
-There is no ingress yet, so use a port-forward and log in as `admin`:
+Argo CD isn't exposed, so use a port-forward and log in as `admin`:
 
 ```sh
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
 kubectl -n argocd port-forward svc/argocd-server 8080:443   # https://localhost:8080
+```
+
+## DNS, certificates and ingress
+
+Hostnames live under `wf.argoproj.io`, a zone in OCI DNS. `argoproj.io` delegates it with an NS record listing the names in `tofu output dns_nameservers`. That record is managed in [argoproj-deployments](https://github.com/argoproj/argoproj-deployments/tree/master/infrastructure/terraform/gcp/network).
+
+| App | Does |
+|---|---|
+| `envoy-gateway` | Serves traffic. All Gateways of class `public` share one load balancer. |
+| `external-dns` | Creates DNS records for the hostnames in HTTPRoutes. |
+| `cert-manager` | Gets certificates from Let's Encrypt over HTTP. |
+
+There are no DNS credentials. external-dns uses its Kubernetes service account as its identity, which `tofu/cluster/dns.tf` allows to manage DNS. On a new cluster it needs its config once, because that contains identifiers we don't publish:
+
+```sh
+cd tofu/cluster
+tofu output -raw external_dns_config |
+  kubectl -n external-dns create secret generic external-dns-config --from-file=oci.yaml=/dev/stdin
+```
+
+To expose an app, give it a Gateway and an HTTPRoute. DNS and the certificate follow by themselves. HTTP is redirected to HTTPS.
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: example
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt   # letsencrypt-staging while testing
+spec:
+  gatewayClassName: public
+  listeners:
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: example.wf.argoproj.io
+    tls:
+      certificateRefs:
+      - name: example-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: example
+spec:
+  parentRefs:
+  - name: example
+  hostnames:
+  - example.wf.argoproj.io
+  rules:
+  - backendRefs:
+    - name: example
+      port: 80
 ```
 
 ## Upgrading Kubernetes
@@ -145,7 +198,7 @@ List the node images for a version:
 
 ```sh
 oci ce node-pool-options get --node-pool-option-id all \
-  --query 'data.sources[]."source-name"' | grep OKE-1.37.1
+  --query 'data.sources[]."source-name"' | grep aarch64 | grep OKE-1.37.1
 ```
 
 Set `kubernetes_version` and `system_node_image_name` together in `tofu/cluster/variables.tf` and apply. The control plane upgrades first, then the `system` nodes are drained and replaced one at a time.

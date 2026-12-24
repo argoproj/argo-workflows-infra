@@ -12,7 +12,8 @@ resource "oci_core_network_security_group" "main" {
 locals {
   # `peer` is the source of an ingress rule or the destination of an egress
   # rule: an NSG name, "oracle-services" or a CIDR. Leaving out `protocol`
-  # allows everything. "path-mtu" is ICMP type 3 code 4.
+  # allows everything. "path-mtu" is ICMP type 3 code 4. `port_max` makes `port`
+  # the start of a range.
   security_rules = merge(
     {
       for cidr in var.api_allowed_cidrs :
@@ -34,6 +35,8 @@ locals {
       workers-in-pods     = { nsg = "workers", direction = "INGRESS", peer = "pods" }
       workers-in-api      = { nsg = "workers", direction = "INGRESS", peer = "api" }
       workers-in-path-mtu = { nsg = "workers", direction = "INGRESS", peer = "0.0.0.0/0", protocol = "path-mtu" }
+      workers-in-lb       = { nsg = "workers", direction = "INGRESS", peer = oci_core_subnet.lb.cidr_block, protocol = "tcp", port = 30000, port_max = 32767 }
+      workers-in-lb-check = { nsg = "workers", direction = "INGRESS", peer = oci_core_subnet.lb.cidr_block, protocol = "tcp", port = 10256 }
       workers-out-all     = { nsg = "workers", direction = "EGRESS", peer = "0.0.0.0/0" }
 
       pods-in-pods     = { nsg = "pods", direction = "INGRESS", peer = "pods" }
@@ -57,6 +60,7 @@ locals {
       direction = rule.direction
       protocol  = try(rule.protocol, "all")
       port      = try(rule.port, null)
+      port_max  = try(rule.port_max, rule.port, null)
       peer      = try(local.security_peers[rule.peer], { id = rule.peer, type = "CIDR_BLOCK" })
     }
   }
@@ -80,7 +84,7 @@ resource "oci_core_network_security_group_security_rule" "main" {
     content {
       destination_port_range {
         min = tcp_options.value
-        max = tcp_options.value
+        max = each.value.port_max
       }
     }
   }

@@ -1,0 +1,41 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: public
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: public
+    namespace: {{ .Release.Namespace }}
+---
+# mergeGateways makes every Gateway of this class share one set of Envoy pods
+# and one load balancer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: public
+spec:
+  mergeGateways: true
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 2
+        container:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+      envoyService:
+        # Traffic reaches nodes from the load balancer's own address, which is
+        # what the firewall rules in tofu/cluster allow.
+        externalTrafficPolicy: Cluster
+        annotations:
+          oci.oraclecloud.com/load-balancer-type: nlb
+          # Those rules are managed by tofu, not by the cluster.
+          oci-network-load-balancer.oraclecloud.com/security-list-management-mode: None
+          oci.oraclecloud.com/security-rule-management-mode: None

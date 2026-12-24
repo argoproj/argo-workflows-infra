@@ -18,6 +18,9 @@ spec:
       name: '{{.path.basename}}'
       annotations:
         argocd.argoproj.io/manifest-generate-paths: .
+        # Have the API server work out the diff. Otherwise default values it fills
+        # in, such as those in HTTPRoutes, show as OutOfSync.
+        argocd.argoproj.io/compare-options: ServerSideDiff=true
       finalizers:
       - resources-finalizer.argocd.argoproj.io
     spec:

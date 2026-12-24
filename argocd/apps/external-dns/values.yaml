@@ -1,0 +1,34 @@
+external-dns:
+  provider:
+    name: oci
+
+  sources:
+  - gateway-httproute
+
+  domainFilters:
+  - wf.argoproj.io
+
+  policy: sync
+  registry: txt
+  txtOwnerId: argo-workflows-infra
+
+  extraArgs:
+  # The load balancer also reports its private address. Don't publish it.
+  - --exclude-target-net=10.0.0.0/8
+
+  # Created by hand from `tofu output external_dns_config`. See README.md.
+  extraVolumes:
+  - name: config
+    secret:
+      secretName: external-dns-config
+  extraVolumeMounts:
+  - name: config
+    mountPath: /etc/kubernetes
+    readOnly: true
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 128Mi

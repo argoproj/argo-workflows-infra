@@ -20,3 +20,19 @@ output "kubeconfig" {
   value       = data.oci_containerengine_cluster_kube_config.main.content
   sensitive   = true
 }
+
+output "dns_nameservers" {
+  description = "NS records that argoproj.io needs for the DNS zone."
+  value       = sort([for ns in oci_dns_zone.main.nameservers : "${trimsuffix(ns.hostname, ".")}."])
+}
+
+output "external_dns_config" {
+  description = "oci.yaml for external-dns. It holds no credentials, only identifiers."
+  value = yamlencode({
+    auth = {
+      region              = var.region
+      useWorkloadIdentity = true
+    }
+    compartment = var.compartment_ocid
+  })
+}

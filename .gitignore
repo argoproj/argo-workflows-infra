@@ -12,6 +12,10 @@ crash.*.log
 *.tfvars
 backend.hcl
 
+# Downloaded by `helm dependency update`; Argo CD fetches its own.
+argocd/apps/*/charts/
+argocd/apps/*/Chart.lock
+
 # Editor swap files can hold copies of the above.
 *.swp
 *~

@@ -19,6 +19,15 @@ resource "oci_containerengine_cluster" "main" {
     cni_type = "OCI_VCN_IP_NATIVE"
   }
 
+  options {
+    service_lb_config {
+      load_balancer_subnet_sets {
+        subnet_ids = [oci_core_subnet.lb.id]
+        visibility = "PUBLIC"
+      }
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }

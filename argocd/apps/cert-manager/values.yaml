@@ -1,0 +1,10 @@
+cert-manager:
+  crds:
+    enabled: true
+
+  # Issue certificates for Gateways annotated with cert-manager.io/cluster-issuer.
+  config:
+    apiVersion: controller.config.cert-manager.io/v1alpha1
+    kind: ControllerConfiguration
+    gatewayAPI:
+      enabled: true
