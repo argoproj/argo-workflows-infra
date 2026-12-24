@@ -1,0 +1,17 @@
+# Cluster infrastructure. Everything comes from this repository; charts are
+# pulled in as dependencies of a wrapper chart in argocd/apps.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: system
+spec:
+  description: Cluster infrastructure
+  sourceRepos:
+  - https://github.com/argoproj/argo-workflows-infra
+  destinations:
+  - name: in-cluster
+    server: https://kubernetes.default.svc
+    namespace: '*'
+  clusterResourceWhitelist:
+  - group: '*'
+    kind: '*'

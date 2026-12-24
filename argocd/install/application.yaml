@@ -1,0 +1,23 @@
+# Argo CD manages this directory, including itself. There is deliberately no
+# resources-finalizer: deleting this Application must not delete Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+spec:
+  project: system
+  source:
+    repoURL: https://github.com/argoproj/argo-workflows-infra
+    targetRevision: HEAD
+    path: argocd/install
+  destination:
+    name: in-cluster
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - ServerSideApply=true

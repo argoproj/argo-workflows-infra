@@ -1,0 +1,45 @@
+# One Application for each directory in argocd/apps, named after the directory
+# and deployed to a namespace of the same name.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+  - git:
+      repoURL: https://github.com/argoproj/argo-workflows-infra
+      revision: HEAD
+      directories:
+      - path: argocd/apps/*
+  template:
+    metadata:
+      name: '{{.path.basename}}'
+      annotations:
+        argocd.argoproj.io/manifest-generate-paths: .
+      finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: system
+      source:
+        repoURL: https://github.com/argoproj/argo-workflows-infra
+        targetRevision: HEAD
+        path: '{{.path.path}}'
+      destination:
+        name: in-cluster
+        namespace: '{{.path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        # Apps start together, so one may need another's CRDs first.
+        retry:
+          limit: 10
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 5m
+        syncOptions:
+        - CreateNamespace=true
+        - ServerSideApply=true

@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+- github.com/argoproj/argo-cd/manifests/cluster-install?ref=v3.5.13
+- namespace.yaml
+- project.yaml
+- application.yaml
+- applicationset.yaml
+
+# Memory requests equal limits, so Argo CD's memory is guaranteed.
+patches:
+- path: resources-application-controller.yaml
+- path: resources-applicationset-controller.yaml
+- path: resources-dex-server.yaml
+- path: resources-notifications-controller.yaml
+- path: resources-redis.yaml
+- path: resources-repo-server.yaml
+- path: resources-server.yaml

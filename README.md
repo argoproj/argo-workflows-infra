@@ -1,6 +1,6 @@
 # argo-workflows-infra
 
-Infrastructure for the Argo Workflows project: one Kubernetes cluster on Oracle Cloud (OKE), built with [OpenTofu](https://opentofu.org).
+Infrastructure for the Argo Workflows project: one Kubernetes cluster on Oracle Cloud (OKE), built with [OpenTofu](https://opentofu.org), with its apps installed by [Argo CD](https://argo-cd.readthedocs.io).
 
 This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitignored and must stay that way.
 
@@ -10,6 +10,8 @@ This repository is public. State, `terraform.tfvars` and `backend.hcl` are gitig
 |---|---|
 | `tofu/bootstrap/` | Compartment and the bucket that holds tofu state. Applied once. |
 | `tofu/cluster/` | Network, OKE cluster and the `system` node pool. |
+| `argocd/install/` | Argo CD, which manages this directory itself. |
+| `argocd/apps/<name>/` | One directory for each app in the cluster. |
 
 ## The cluster
 
@@ -109,6 +111,25 @@ Get a kubeconfig. It asks the OCI CLI for a short-lived token on each use, so it
 tofu output -raw kubeconfig > ~/.kube/argo-workflows.yaml
 export KUBECONFIG=~/.kube/argo-workflows.yaml
 kubectl get nodes -o wide
+```
+
+## Argo CD
+
+Install it on a new cluster with one command. `argocd/` must already be on `main`, because that is where Argo CD reads it from.
+
+```sh
+argocd/bootstrap.sh "$(kubectl config current-context)"
+```
+
+From then on Argo CD keeps itself and every app in step with `main`. To change Argo CD, change `argocd/install/`.
+
+To add an app, add a directory to `argocd/apps/` containing manifests, a kustomization or a Helm chart. The `apps` ApplicationSet deploys it to a namespace with the same name as the directory. For an upstream chart, use a `Chart.yaml` that lists it as a dependency. Removing the directory deletes the app and its resources, but leaves the empty namespace.
+
+There is no ingress yet, so use a port-forward and log in as `admin`:
+
+```sh
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+kubectl -n argocd port-forward svc/argocd-server 8080:443   # https://localhost:8080
 ```
 
 ## Upgrading Kubernetes
