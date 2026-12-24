@@ -15,19 +15,20 @@ Every workflow run is isolated from the cluster and from other runs. A namespace
 
 - [x] Public identity endpoint for the cluster
 - [x] octo-sts app installed on this repo
-- [ ] Swap a cluster token for a GitHub token
+- [x] Swap a cluster token for a GitHub token
 - [x] Calico, to enforce network policies
 - [x] Argo Workflows
 - [x] Isolated namespaces for workflow runs
 - [x] Protect `main`
-- [ ] Renovate, hourly, on this repo
-- [ ] Merge a Renovate PR and see Argo CD roll it out
+- [x] Renovate, hourly, on this repo
+- [x] Merge a Renovate PR and see Argo CD roll it out
 
 ## Before moving any GitHub Action
 
 - [ ] Karpenter, for nodes that scale with load, including x86
 - [ ] A fresh namespace for each run, for jobs that run in parallel
-- [ ] Argo Events, to start workflows from pushes and PRs
+- [x] Argo Events, receiving GitHub webhooks
+- [ ] Start workflows from pushes and PRs
 - [ ] Results back on the PR
 - [ ] Public UI with login
 - [ ] Logs and artifacts in Object Storage, split by run
