@@ -1,0 +1,80 @@
+# Puts GitHub pushes and PRs on the event bus.
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: github
+spec:
+  replicas: 2
+  template:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+    container:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 128Mi
+  service:
+    ports:
+    - name: http
+      port: 12000
+      targetPort: 12000
+  github:
+    # Sensors use this name, and filter on the repo and event they want.
+    argoproj:
+      # Only a record. Without an apiToken, the webhooks are created by hand.
+      repositories:
+      - owner: argoproj
+        names:
+        - argo-workflows-infra
+      events:
+      - push
+      - pull_request
+      webhook:
+        endpoint: /webhook
+        port: "12000"
+        method: POST
+      # Created by hand. See README.md.
+      webhookSecret:
+        name: github-webhook
+        key: secret
+      contentType: json
+      active: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: webhooks
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  gatewayClassName: public
+  listeners:
+  - name: github
+    protocol: HTTPS
+    port: 443
+    hostname: github-events.wf.argoproj.io
+    tls:
+      certificateRefs:
+      - name: github-events-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: github
+spec:
+  parentRefs:
+  - name: webhooks
+  hostnames:
+  - github-events.wf.argoproj.io
+  rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /webhook
+      method: POST
+    backendRefs:
+    - name: github-eventsource-svc
+      port: 12000

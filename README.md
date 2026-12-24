@@ -237,6 +237,20 @@ resources:
 
 Calico enforces the network rules. Oracle supports one Calico version for each Kubernetes version, listed in [its docs](https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupcalico.htm), so upgrade them together.
 
+### GitHub events
+
+`argocd/apps/argo-events` receives GitHub pushes and PRs at `https://github-events.wf.argoproj.io/webhook` and puts them on its event bus. Sensors in the `argo-events` namespace can then act on them.
+
+The [webhook on GitHub](https://github.com/argoproj/argo-workflows-infra/settings/hooks) sends push and pull request events as `application/json`. Its secret isn't stored anywhere else. To roll it, or to set up a new cluster, generate a new one and paste it into GitHub:
+
+```sh
+secret=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+kubectl -n argo-events create secret generic github-webhook --from-literal=secret="$secret" --dry-run=client -o yaml |
+  kubectl apply -f -
+kubectl -n argo-events rollout restart deployment -l eventsource-name=github
+echo "$secret"
+```
+
 ### Renovate
 
 `argocd/apps/renovate` runs Renovate on this repo every hour, configured by `renovate.json`. It opens PRs and a dependency dashboard issue, and merges nothing. To run it now:
