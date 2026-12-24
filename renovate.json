@@ -8,16 +8,23 @@
     {
       "customType": "regex",
       "description": "Calico's manifest",
-      "managerFilePatterns": ["/^argocd/apps/calico/kustomization\\.yaml$/"],
-      "matchStrings": ["raw\\.githubusercontent\\.com/(?<depName>projectcalico/calico)/(?<currentValue>v[^/]+)/"],
+      "managerFilePatterns": [
+        "/^argocd/apps/calico/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "raw\\.githubusercontent\\.com/(?<depName>projectcalico/calico)/(?<currentValue>v[^/]+)/"
+      ],
       "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [
     {
       "description": "Oracle must support the version first. See README.md.",
-      "matchPackageNames": ["projectcalico/calico"],
+      "matchPackageNames": [
+        "projectcalico/calico"
+      ],
       "dependencyDashboardApproval": true
     }
-  ]
+  ],
+  "notARealOption": true
 }
