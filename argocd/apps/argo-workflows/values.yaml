@@ -12,6 +12,9 @@ argo-workflows:
     namespaceParallelism: 1
     workflowNamespaces: []
 
+    initlessPod:
+      enabled: true
+
     # The steps get no Kubernetes token. Only Argo's own containers do, and it
     # can only report results.
     workflowDefaults:
