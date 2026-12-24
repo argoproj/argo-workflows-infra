@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: calico-node
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      # These install Calico's own networking.
+      initContainers: null
+      containers:
+      - name: calico-node
+        envFrom: null
+        env:
+        - name: FELIX_TYPHAK8SSERVICENAME
+          $patch: delete
+        - name: FELIX_INTERFACEPREFIX
+          value: oci
+        - name: NO_DEFAULT_POOLS
+          value: "true"
+        - name: FELIX_CHAININSERTMODE
+          value: Append
+        - name: FELIX_IPTABLESMANGLEALLOWACTION
+          value: Return
+        # Oracle Linux 8 and later use nftables.
+        - name: FELIX_IPTABLESBACKEND
+          value: NFT
+        volumeMounts:
+        - mountPath: /host/etc/cni/net.d
+          $patch: delete
+        - mountPath: /var/log/calico/cni
+          $patch: delete
+      volumes:
+      - name: cni-bin-dir
+        $patch: delete
+      - name: cni-net-dir
+        $patch: delete
+      - name: cni-log-dir
+        $patch: delete
+      - name: cni-plugins-stage
+        $patch: delete

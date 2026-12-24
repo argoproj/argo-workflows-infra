@@ -1,0 +1,35 @@
+# Calico enforces NetworkPolicy only. Oracle's CNI still does the networking.
+#
+# Oracle supports one Calico version for each Kubernetes version, so check the
+# table before changing it. The patches are the edits from the same page:
+# https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupcalico.htm
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+- https://raw.githubusercontent.com/projectcalico/calico/v3.33.0/manifests/calico-policy-only.yaml
+
+patches:
+- path: calico-node.yaml
+# Typha is only for clusters of 50 nodes or more.
+- patch: |
+    $patch: delete
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: calico-typha
+      namespace: kube-system
+- patch: |
+    $patch: delete
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: calico-typha
+      namespace: kube-system
+- patch: |
+    $patch: delete
+    apiVersion: policy/v1
+    kind: PodDisruptionBudget
+    metadata:
+      name: calico-typha
+      namespace: kube-system
